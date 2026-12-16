@@ -77,13 +77,13 @@ class MainActivity : Activity() {
         ).apply { shape = GradientDrawable.OVAL }
         val shortcuts = listOf(
             AppItem("Safari", safariIcon, Intent(this, SafariActivity::class.java)),
-            AppItem("Camera", packageManager.getApplicationIcon(android.R.drawable.ic_menu_camera),
+            AppItem("Camera", getDrawable(android.R.drawable.ic_menu_camera)!!,
                 Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)),
-            AppItem("Photos", packageManager.getApplicationIcon(android.R.drawable.ic_menu_gallery),
+            AppItem("Photos", getDrawable(android.R.drawable.ic_menu_gallery)!!,
                 Intent(Intent.ACTION_GET_CONTENT).setType("image/*")),
-            AppItem("Phone", packageManager.getApplicationIcon(android.R.drawable.sym_action_call),
+            AppItem("Phone", getDrawable(android.R.drawable.sym_action_call)!!,
                 Intent(Intent.ACTION_DIAL)),
-            AppItem("Settings", packageManager.getApplicationIcon(android.R.drawable.ic_menu_preferences),
+            AppItem("Settings", getDrawable(android.R.drawable.ic_menu_preferences)!!,
                 Intent(android.provider.Settings.ACTION_SETTINGS))
         )
         return shortcuts + installed
@@ -252,7 +252,8 @@ class SafariActivity : Activity() {
         address = EditText(this).apply {
             hint = "Search or enter website"
             textSize = 15f
-            singleLine = true
+            maxLines = 1
+            setHorizontallyScrolling(true)
             setTextColor(Color.rgb(25, 35, 55))
             setHintTextColor(Color.GRAY)
             setPadding(dp(16), 0, dp(16), 0)

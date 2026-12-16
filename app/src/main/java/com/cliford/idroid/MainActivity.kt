@@ -34,7 +34,9 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.rgb(12, 16, 35)
         window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         buildHome()
     }
 
@@ -73,7 +75,18 @@ class MainActivity : Activity() {
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(Color.rgb(85, 190, 255), Color.rgb(20, 95, 220))
         ).apply { shape = GradientDrawable.OVAL }
-        return listOf(AppItem("Safari", safariIcon, Intent(this, SafariActivity::class.java))) + installed
+        val shortcuts = listOf(
+            AppItem("Safari", safariIcon, Intent(this, SafariActivity::class.java)),
+            AppItem("Camera", packageManager.getApplicationIcon(android.R.drawable.ic_menu_camera),
+                Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)),
+            AppItem("Photos", packageManager.getApplicationIcon(android.R.drawable.ic_menu_gallery),
+                Intent(Intent.ACTION_GET_CONTENT).setType("image/*")),
+            AppItem("Phone", packageManager.getApplicationIcon(android.R.drawable.sym_action_call),
+                Intent(Intent.ACTION_DIAL)),
+            AppItem("Settings", packageManager.getApplicationIcon(android.R.drawable.ic_menu_preferences),
+                Intent(android.provider.Settings.ACTION_SETTINGS))
+        )
+        return shortcuts + installed
     }
 
     private fun buildHome() {
@@ -163,7 +176,12 @@ class MainActivity : Activity() {
         val dockParams = LinearLayout.LayoutParams(-1, dp(68))
         dockParams.topMargin = dp(7)
         home.addView(dock, dockParams)
-        home.addView(label("━━━━━", 17f, 0xCCFFFFFF.toInt()), LinearLayout.LayoutParams(-1, dp(25)))
+        val exit = label("Exit Idroid  •  Return to Android", 12f, 0xFFEAF2FF.toInt())
+        exit.setOnClickListener { finish() }
+        home.addView(exit, LinearLayout.LayoutParams(-1, dp(28)))
+        val homeBar = label("━━━━━", 17f, 0xCCFFFFFF.toInt())
+        homeBar.setOnClickListener { toggleControlCentre() }
+        home.addView(homeBar, LinearLayout.LayoutParams(-1, dp(22)))
 
         val topTap = View(this)
         topTap.setOnClickListener { toggleControlCentre() }

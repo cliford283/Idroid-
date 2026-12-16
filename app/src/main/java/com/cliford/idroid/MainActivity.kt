@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -15,6 +16,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,7 +57,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun loadApps(): List<AppItem> {
         val query = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(query, 0)
+        val installed = packageManager.queryIntentActivities(query, 0)
             .filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
@@ -65,6 +69,11 @@ class MainActivity : Activity() {
                         .setClassName(it.activityInfo.packageName, it.activityInfo.name)
                 )
             }
+        val safariIcon = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(85, 190, 255), Color.rgb(20, 95, 220))
+        ).apply { shape = GradientDrawable.OVAL }
+        return listOf(AppItem("Safari", safariIcon, Intent(this, SafariActivity::class.java))) + installed
     }
 
     private fun buildHome() {
@@ -190,5 +199,114 @@ class MainActivity : Activity() {
         panel.addView(label("Tap the top edge to close", 13f, muted))
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         controlVisible = true
+    }
+}
+
+class SafariActivity : Activity() {
+    private lateinit var browser: WebView
+    private lateinit var address: EditText
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun rounded(color: Int, radius: Float) =
+        GradientDrawable().apply { setColor(color); cornerRadius = radius }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(245, 247, 250)
+        window.navigationBarColor = Color.rgb(245, 247, 250)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(245, 247, 250))
+            setPadding(dp(12), dp(12), dp(12), dp(8))
+        }
+        val top = TextView(this).apply {
+            text = "Safari"
+            textSize = 23f
+            setTextColor(Color.rgb(25, 35, 55))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(12))
+        }
+        page.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
+
+        address = EditText(this).apply {
+            hint = "Search or enter website"
+            textSize = 15f
+            singleLine = true
+            setTextColor(Color.rgb(25, 35, 55))
+            setHintTextColor(Color.GRAY)
+            setPadding(dp(16), 0, dp(16), 0)
+            background = rounded(Color.WHITE, dp(18).toFloat())
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
+                    loadAddress(text.toString())
+                    true
+                } else false
+            }
+        }
+        page.addView(address, LinearLayout.LayoutParams(-1, dp(48)))
+
+        browser = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    address.setText(url ?: "")
+                }
+            }
+            webChromeClient = WebChromeClient()
+        }
+        val webParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        webParams.topMargin = dp(10)
+        page.addView(browser, webParams)
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        fun action(title: String, callback: () -> Unit) {
+            val button = TextView(this).apply {
+                text = title
+                textSize = 20f
+                setTextColor(Color.rgb(35, 105, 210))
+                gravity = Gravity.CENTER
+                setOnClickListener { callback() }
+            }
+            bar.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }
+        action("‹") { if (browser.canGoBack()) browser.goBack() }
+        action("›") { if (browser.canGoForward()) browser.goForward() }
+        action("＋") { address.setText(""); address.requestFocus() }
+        action("↻") { browser.reload() }
+        page.addView(bar, LinearLayout.LayoutParams(-1, dp(48)))
+        setContentView(page)
+        browser.loadUrl("https://www.google.com")
+    }
+
+    private fun loadAddress(raw: String) {
+        val value = raw.trim()
+        if (value.isEmpty()) return
+        val url = when {
+            value.startsWith("https://") || value.startsWith("http://") -> value
+            value.contains(" ") || !value.contains(".") -> "https://www.google.com/search?q=" + android.net.Uri.encode(value)
+            else -> "https://$value"
+        }
+        browser.loadUrl(url)
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (::browser.isInitialized && browser.canGoBack()) browser.goBack()
+        else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        if (::browser.isInitialized) browser.destroy()
+        super.onDestroy()
     }
 }
